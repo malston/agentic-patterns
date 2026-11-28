@@ -1,0 +1,18 @@
+# The customer's expense policy and their autonomy setting. Owner-edited.
+# autonomy = "suggest": the agent suggests, a person confirms every approval.
+# autonomy = "auto":    approvals at or under review_over land without a person.
+autonomy = "suggest"
+review_over = 50.0
+receipt_required_over = 25.0
+vendor_blocklist = ["casino royale ltd", "giftcards4u"]
+
+[sections]
+"3.1" = "Meals with clients are allowed up to the category limit."
+"3.2" = "Alcohol is not reimbursed unless a client is present."
+"4.1" = "Travel must be booked through the travel tool."
+"5.0" = "Software needs a manager's approval first."
+
+[limits]
+meals = 75.0
+travel = 600.0
+software = 200.0

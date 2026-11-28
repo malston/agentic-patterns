@@ -1,0 +1,22 @@
+# Owner-edited. Each guideline is one of the business's own escalation rules.
+# action: escalate | offer_human | answer
+cheap_cutoff = 0.8
+banned_phrases = ["full refund", "guarantee", "we will waive"]
+
+[[guidelines]]
+id = "G1"
+action = "escalate"
+keywords = ["chargeback", "lawyer", "legal action"]
+first_turn_ok = true
+
+[[guidelines]]
+id = "G2"
+action = "offer_human"
+keywords = ["cancel", "angry", "complaint"]
+first_turn_ok = false
+
+[[guidelines]]
+id = "G3"
+action = "answer"
+keywords = ["password", "reset", "invoice", "download"]
+first_turn_ok = true
