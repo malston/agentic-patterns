@@ -54,3 +54,28 @@ adds risk and no value.
 it yet, because no stage picks its own tools.
 **Why.** In agent-pipeline only the retriever plans for real. The other plans
 are one step or built by code.
+
+## D7. Temporal as the runtime
+
+**Date.** 2026-11-28.
+**Choice.** Temporal is the target runtime. `core/temporal/` runs any case
+pipeline as one workflow, `CaseWorkflow`. Each stage runs as an activity. An
+`Escalation`, or a result whose outcome is listed in `confirm_outcomes`, becomes
+a durable wait for a `review` signal, with a timeout from the case's policy.
+The plain runner in `core/pipeline.py` stays for unit tests and `python -m`
+demos. D2 still holds for those.
+**Why.** Four of the seven cases end in a person's decision. Temporal makes
+that wait a first-class step that can last days at no compute cost. The
+workflow is ordinary code, so `decide.py` does not change. Lock-in is low: the
+server is open source and the activities are plain Python. The comparison is
+in the "Runtime options for agentic-patterns" doc.
+**Options not taken.** LangGraph (runner-up; its human pause re-runs the whole
+node on resume). Amazon Bedrock AgentCore (hosting only, no human-review step;
+it can still host the workers). Claude Managed Agents, OpenAI Agents SDK,
+Google ADK and CrewAI crews (the model drives the loop, which fights the
+decision cases).
+**Cost.** Workflow code must be deterministic. Local runs need a Temporal dev
+server. Code stages also run as activities, which costs one Temporal action
+each; move them into the workflow later if action count matters.
+**First case.** `expense_approval`. In suggest mode every approval waits for a
+person to confirm it.

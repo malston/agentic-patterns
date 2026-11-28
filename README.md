@@ -39,7 +39,7 @@ Every job has a third end state: an escalation to a person, with a reason code.
 
 The core is built on [agent-pipeline](https://github.com/malston/agent-pipeline):
 typed contracts on every edge, code translators, tool grants and fail-loudly
-checks. It adds the changes in
+checks. It runs in process for tests and on Temporal in production (D7). It adds the changes in
 [agent-pipeline#31](https://github.com/malston/agent-pipeline/issues/31):
 
 | Change in #31 | Here |
@@ -65,6 +65,24 @@ uv sync
 uv run pytest -q
 uv run python -m agentic_patterns.cases.fraud_check   # any case name
 ```
+
+## Run on Temporal
+
+Temporal is the target runtime (decision D7). `core/temporal/` runs a case
+pipeline as a workflow. Each stage is an activity, and an escalation or a
+result that needs confirmation waits for a person's `review` signal.
+`expense_approval` runs on it today.
+
+```bash
+temporal server start-dev                                                  # terminal 1
+uv run python -m agentic_patterns.cases.expense_approval.temporal worker   # terminal 2
+uv run python -m agentic_patterns.cases.expense_approval.temporal start    # terminal 3
+uv run python -m agentic_patterns.cases.expense_approval.temporal review e1 approve
+```
+
+The workflow tests in `tests/temporal/` use Temporal's time-skipping test
+server, which the Python SDK downloads on first use. To run only the offline
+tests: `uv run pytest -m "not temporal"`.
 
 ## Add a real model
 

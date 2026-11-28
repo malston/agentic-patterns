@@ -3,6 +3,7 @@
 # autonomy = "auto":    approvals at or under review_over land without a person.
 autonomy = "suggest"
 review_over = 50.0
+review_timeout_hours = 72  # how long a run waits for a person before it times out
 receipt_required_over = 25.0
 vendor_blocklist = ["casino royale ltd", "giftcards4u"]
 

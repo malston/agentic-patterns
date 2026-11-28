@@ -8,6 +8,7 @@ from agentic_patterns.core.contracts import Decision, Quote
 class ExpensePolicy(BaseModel):
     autonomy: Literal["suggest", "auto"]
     review_over: float
+    review_timeout_hours: int = 72
     receipt_required_over: float
     vendor_blocklist: list[str]
     sections: dict[str, str]

@@ -1,6 +1,6 @@
 # Pattern catalog
 
-Every case skeleton uses patterns from this list. Each case's own
+Every case skeleton uses patterns from this list. IDs are stable: a new pattern takes the next free number. Each case's own
 `PATTERNS.md` says which ones it uses and where in its code they live.
 
 The patterns come from two places. The harness patterns (P1 to P3) come from
@@ -23,6 +23,7 @@ and skip failures, so treat their numbers as claims.
 | --- | --- | --- | --- |
 | P4 | Escalation is an end state | A run ends as a result or as an `Escalation` with a stable reason code and the evidence. It is written out like a result. Only bugs raise. | `core/contracts.py` `Escalation`, `core/stages.py` `Escalate` |
 | P5 | "Unsure" is a valid answer | A model may answer unsure. That routes to a person with the reason. It is not an error. | expense |
+| P29 | Durable human wait | An escalation, or a result a person must confirm, pauses the run until a `review` signal arrives or a timeout passes. The wait survives restarts. | `core/temporal/workflow.py` |
 | P6 | Earned autonomy | The customer sets how much the agent may close alone. Start in suggest mode, where a person confirms every approval. | expense, extraction |
 
 ## Evidence
@@ -82,7 +83,7 @@ and skip failures, so treat their numbers as claims.
 | [contract_review](src/agentic_patterns/cases/contract_review/) | One decision per clause | P1 P2 P3 P4 P7 P11 P14 P22 P28 |
 | [fraud_check](src/agentic_patterns/cases/fraud_check/) | Release or investigate | P1 P2 P3 P4 P7 P12 P14 P18 P24 P25 P26 P27 |
 | [document_extraction](src/agentic_patterns/cases/document_extraction/) | One decision per field | P1 P2 P3 P4 P6 P7 P12 P13 P14 P15 P16 P17 P19 |
-| [expense_approval](src/agentic_patterns/cases/expense_approval/) | Approve, reject or review | P1 P2 P3 P4 P5 P6 P7 P13 P14 P18 P25 |
+| [expense_approval](src/agentic_patterns/cases/expense_approval/) | Approve, reject or review | P1 P2 P3 P4 P5 P6 P29 P7 P13 P14 P18 P25 |
 
 ## Sources
 

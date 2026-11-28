@@ -3,7 +3,10 @@ name = "agentic-patterns"
 version = "0.0.1"
 description = "Skeletons for agentic solutions to seven common jobs, on one shared core"
 requires-python = ">=3.12"
-dependencies = ["pydantic>=2"]
+dependencies = [
+    "pydantic>=2",
+    "temporalio>=1.37.0",
+]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -19,6 +22,7 @@ packages = ["src/agentic_patterns"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = ["temporal: needs a Temporal test server (the SDK downloads it on first use)"]
 
 [tool.ruff]
 line-length = 120

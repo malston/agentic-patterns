@@ -28,6 +28,17 @@
 | P6 Earned autonomy | `autonomy`, `review_over` | S4 rolled out from suggestion mode to subsets to full autonomy, as a customer setting. |
 | P18 Cheap path first | `ModelStage.when` | A hard-rule reject needs no model call. |
 
+## On Temporal
+
+`temporal.py` runs this case as a `CaseWorkflow` (decision D7). In suggest
+mode an `approve_suggested` result waits for a person's `review` signal. Every
+escalation waits the same way. A hard-rule reject completes at once. A run
+nobody reviews ends as `review_timed_out` after `review_timeout_hours`.
+
+| Pattern | Where | Why it is here |
+| --- | --- | --- |
+| P29 Durable human wait | `core/temporal/workflow.py` | Suggest mode means a person confirms every approval. The run must survive the wait. |
+
 ## Next steps
 
 1. Build a golden dataset. S4 notes finance teams approve more than policy
