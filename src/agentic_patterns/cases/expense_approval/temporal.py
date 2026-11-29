@@ -5,7 +5,7 @@ escalation (unsure, unknown section, over the review line) also waits. A
 hard-rule reject completes without a person.
 
     temporal server start-dev                       # terminal 1
-    uv run python -m agentic_patterns.cases.expense_approval.temporal worker   # terminal 2
+    uv run python -m agentic_patterns.cases.expense_approval.temporal worker   # terminal 2 (add --real for Claude)
     uv run python -m agentic_patterns.cases.expense_approval.temporal start    # terminal 3
     uv run python -m agentic_patterns.cases.expense_approval.temporal review e1 approve
 """
@@ -45,17 +45,30 @@ def case_input(expense: Expense, policy_path: Path = POLICY) -> CaseInput:
     )
 
 
+def worker_model(real: bool) -> ModelClient:
+    """The fake model by default. With real=True, Claude through the Anthropic
+    SDK, with SDK retries off so Temporal's retry policy is the only one, and a
+    request timeout under the activity's start-to-close timeout."""
+    if not real:
+        from .example import fake_model
+
+        return fake_model()
+    from agentic_patterns.core.anthropic_model import AnthropicModel
+
+    return AnthropicModel(max_retries=0, timeout=240.0)
+
+
 def workflow_id(request_id: str) -> str:
     return f"{CASE}-{request_id}"
 
 
 async def _main(argv: list[str]) -> None:
-    from .example import LUNCH, fake_model
+    from .example import LUNCH
 
     client = await Client.connect("localhost:7233")
     cmd = argv[0] if argv else "start"
     if cmd == "worker":
-        await build_worker(client, pipelines(fake_model())).run()
+        await build_worker(client, pipelines(worker_model(real="--real" in argv))).run()
     elif cmd == "start":
         h = await client.start_workflow(
             CaseWorkflow.run, case_input(LUNCH), id=workflow_id(LUNCH.request_id), task_queue=TASK_QUEUE

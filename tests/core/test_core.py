@@ -119,6 +119,17 @@ def test_time_window_compares_naive_and_aware_times():
     assert [s.id for s in aware.select()] == ["a"]
 
 
+def test_seam_check_flags_an_import_of_the_anthropic_client(tmp_path, monkeypatch):
+    import importlib
+
+    from agentic_patterns.core.seams import model_imports
+
+    (tmp_path / "leaky_decide.py").write_text("from agentic_patterns.core.anthropic_model import AnthropicModel\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    mod = importlib.import_module("leaky_decide")
+    assert model_imports(mod) == ["agentic_patterns.core.anthropic_model"]
+
+
 def test_confidence_is_scaled_by_support():
     assert confidence.agreement(1, 0, min_sources=2) == 0.5
     assert confidence.agreement(2, 0) == 1.0

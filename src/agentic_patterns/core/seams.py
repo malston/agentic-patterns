@@ -4,7 +4,7 @@ import ast
 import inspect
 from types import ModuleType
 
-FORBIDDEN = ("agentic_patterns.core.model", "anthropic", "langchain", "openai")
+FORBIDDEN = ("agentic_patterns.core.model", "agentic_patterns.core.anthropic_model", "anthropic", "langchain", "openai")
 
 
 def model_imports(module: ModuleType) -> list[str]:
