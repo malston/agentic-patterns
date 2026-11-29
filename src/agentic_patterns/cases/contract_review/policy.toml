@@ -1,0 +1,15 @@
+# The playbook. Owner-edited. A value in `accept` is verified, a value in
+# `redline` is an issue, and anything else is a judgment call for a person.
+required = ["liability_cap", "termination", "governing_law"]
+
+[rules.liability_cap]
+accept = ["12 months fees", "24 months fees"]
+redline = ["unlimited"]
+
+[rules.termination]
+accept = ["30 days notice", "60 days notice"]
+redline = ["no termination for convenience"]
+
+[rules.governing_law]
+accept = ["delaware", "new york"]
+redline = []

@@ -1,0 +1,21 @@
+# Thresholds and weights. In a real system keep this file out of the public
+# repo: people who attack the system learn from published cut-offs.
+# Values here are placeholders, not tuned numbers.
+hold_threshold = 0.40     # base score at or above this asks the customer questions
+block_threshold = 0.80    # base score at or above this never clears on the story alone
+release_below = 0.50      # final score below this releases the payment
+max_story_discount = 0.20 # the most a good story can lower the score
+
+[base_weights]
+new_payee = 0.25
+payee_under_7_days = 0.25
+new_device = 0.20
+amount_over_1000 = 0.20
+
+[story_weights]
+story_inconsistent = 0.30
+story_unclear = 0.10
+evidence_irrelevant = 0.20
+evidence_unclear = 0.05
+per_missing_item = 0.05
+story_consistent_and_relevant = -0.20

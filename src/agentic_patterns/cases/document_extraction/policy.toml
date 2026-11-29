@@ -1,0 +1,25 @@
+# Owner-edited. Per-field cut-offs should come from labelled runs
+# (core.cascade.pick_cutoff on a held-out set), not from a guess.
+# mode = "prioritise": a person still checks every field; scores only set the
+#                      order. Start here.
+# mode = "auto":       fields above their cut-off are accepted without a person.
+mode = "prioritise"
+
+[forms.claim_intake]
+keywords = ["first notice of loss", "claim"]
+required = ["policy_number", "loss_date", "loss_type", "estimate"]
+
+[fields.policy_number]
+cutoff = 0.9
+pattern = "^POL-\\d{6}$"
+
+[fields.loss_date]
+cutoff = 0.8
+pattern = "^\\d{4}-\\d{2}-\\d{2}$"
+
+[fields.loss_type]
+cutoff = 0.6
+
+[fields.estimate]
+cutoff = 0.9
+pattern = "^\\d+(\\.\\d{2})?$"
