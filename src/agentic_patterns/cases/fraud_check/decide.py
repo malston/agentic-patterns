@@ -6,6 +6,8 @@ be forged, so the story can lower risk only a little, and never for a payment
 whose base score is already at the block line.
 """
 
+from dataclasses import dataclass
+
 from agentic_patterns.core.checks import bad_quotes
 from agentic_patterns.core.contracts import Decision, DecisionSet, Finding, Source
 from agentic_patterns.core.stages import Escalate
@@ -68,17 +70,27 @@ def final_score(policy: FraudPolicy, x: Featured) -> tuple[float, list[str]]:
     return round(score, 4), s.reasons + why
 
 
-def assess(policy: FraudPolicy, x: Featured) -> tuple[str | None, str, list[str]]:
-    """The release-or-investigate rule, shared by route and replay so they agree.
+@dataclass(frozen=True)
+class Assessment:
+    """The outcome of the release rule: release, or escalate with a reason code."""
 
-    Returns (escalation reason or None to release, detail, reasons).
-    """
+    reasons: list[str]
+    escalation: str | None = None  # reason code, such as INVESTIGATE; None releases
+    detail: str = ""
+
+    @property
+    def released(self) -> bool:
+        return self.escalation is None
+
+
+def assess(policy: FraudPolicy, x: Featured) -> Assessment:
+    """The release-or-investigate rule, shared by route and replay so they agree."""
     p = x.scored.payment
     if x.features is not None and p.questionnaire:
         src = [Source(id="answers", text=p.questionnaire)]
         probe = [Finding(id="q", claim="q", quotes=[q]) for q in x.features.quotes]
         if bad_quotes(probe, src):
-            return "QUOTE_NOT_FOUND", "a feature quotes words the customer did not write", x.scored.reasons
+            return Assessment(x.scored.reasons, "QUOTE_NOT_FOUND", "a feature quotes words the customer did not write")
     score, reasons = final_score(policy, x)
     # A later independent signal moves a mid-risk case. It cannot move a high-risk one,
     # whether the base score or the story put it there.
@@ -87,18 +99,18 @@ def assess(policy: FraudPolicy, x: Featured) -> tuple[str | None, str, list[str]
         reasons = reasons + ["ISSUER_APPROVED"]
         score = policy.release_below - 0.01
     if score >= policy.release_below:
-        return "INVESTIGATE", f"score {score}: {', '.join(reasons)}", reasons
-    return None, "", reasons
+        return Assessment(reasons, "INVESTIGATE", f"score {score}: {', '.join(reasons)}")
+    return Assessment(reasons)
 
 
 def route(policy: FraudPolicy):
     def run(x: Featured) -> DecisionSet:
         p = x.scored.payment
-        reason, detail, reasons = assess(policy, x)
-        if reason is not None:
-            raise Escalate(reason, detail)
+        a = assess(policy, x)
+        if not a.released:
+            raise Escalate(a.escalation, a.detail)
         return DecisionSet(
-            request_id=p.request_id, decisions=[Decision(item_id=p.request_id, outcome="release", reasons=reasons)]
+            request_id=p.request_id, decisions=[Decision(item_id=p.request_id, outcome="release", reasons=a.reasons)]
         )
 
     return run

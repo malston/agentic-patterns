@@ -19,18 +19,22 @@ CLAUSE = re.compile(r"^(\d+)\.\s+(.*)$")
 def split(req: ContractRequest) -> Clauses:
     """Parsing, not search. Every clause is read, including its continuation
     lines and sub-clauses such as "1.1", which join the clause above them.
-    Lines before the first numbered clause (a title) are not clauses."""
+    Lines before the first numbered clause are kept as the preamble, and the
+    scope note names them, since they are not reviewed."""
     out: list[Source] = []
-    for line in req.text.splitlines():
-        line = line.strip()
+    preamble: list[str] = []
+    for raw in req.text.splitlines():
+        line = raw.strip()
         m = CLAUSE.match(line)
         if m:
             out.append(Source(id=f"c{m.group(1)}", kind="clause", text=m.group(2)))
         elif line and out:
             out[-1] = out[-1].model_copy(update={"text": f"{out[-1].text} {line}"})
+        elif line:
+            preamble.append(line)
     if not out:
         raise Escalate("NO_CLAUSES", "could not split the contract into numbered clauses")
-    return Clauses(request_id=req.request_id, clauses=out)
+    return Clauses(request_id=req.request_id, clauses=out, preamble=preamble)
 
 
 def review(book: Playbook):
@@ -55,7 +59,8 @@ def review(book: Playbook):
             else:
                 status, why = "needs_review", f"{ctype}: '{value}' is a judgment call"
             decisions.append(Decision(item_id=f.quotes[0].source_id, outcome=status, reasons=[why], evidence=f.quotes))
-        scope = [f"clause {c.id} was not tagged" for c in t.clauses.clauses if c.id not in tagged_clauses]
+        scope = [f"text before the first clause was not reviewed: {line}" for line in t.clauses.preamble]
+        scope += [f"clause {c.id} was not tagged" for c in t.clauses.clauses if c.id not in tagged_clauses]
         for missing in sorted(set(book.required) - seen_types):
             decisions.append(
                 Decision(

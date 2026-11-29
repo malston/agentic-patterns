@@ -15,7 +15,7 @@ S12 and S13 are thin on design and serve as warnings.
 | `features` | model, only when held | `Scored` to `Featured` | Reads the customer's answers into categories. Never decides. |
 | `route` | code | `Featured` to `DecisionSet` | Final score, block line, later signal, then release or investigate. |
 
-`replay.py` re-runs recorded cases through the scoring code with no model calls.
+`replay.py` re-runs recorded cases through the same release rule as `route` (`decide.assess`: quote check, final score, block line, later signal) with no model calls.
 
 ## End states
 

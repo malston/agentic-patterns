@@ -21,6 +21,7 @@ class ContractRequest(BaseModel):
 class Clauses(BaseModel):
     request_id: str
     clauses: list[Source]
+    preamble: list[str] = []  # lines before the first numbered clause, such as a title
 
 
 class Tagged(BaseModel):

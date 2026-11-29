@@ -9,7 +9,7 @@ def needs_confirmation(output_json: str, confirm_outcomes: list[str]) -> bool:
     confirm, such as approve_suggested in suggest mode.
 
     The output is a DecisionSet, or a case result that holds one under
-    `decisions` (contract_review, document_extraction). Any other shape raises
+    `decisions`. Any other shape raises
     ValueError when confirmation is configured, rather than passing silently.
     """
     if not confirm_outcomes:

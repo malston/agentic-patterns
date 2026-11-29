@@ -16,7 +16,10 @@ def test_each_clause_gets_a_code_decision():
 
 def test_scope_note_lists_untagged_clauses():
     res = build(fake_model()).run(CONTRACT, "cr-1")
-    assert res.output.scope_note == ["clause c4 was not tagged"]
+    assert res.output.scope_note == [
+        "text before the first clause was not reviewed: Master services agreement",
+        "clause c4 was not tagged",
+    ]
 
 
 def test_redline_attaches_only_to_flagged_clause():
@@ -66,3 +69,12 @@ except for gross negligence, where liability is unlimited.
     assert [c.id for c in clauses] == ["c1", "c2"]
     assert "except for gross negligence, where liability is unlimited." in clauses[0].text
     assert "1.1 This cap applies per year." in clauses[0].text
+
+
+def test_text_before_the_first_clause_is_kept_and_named_in_the_scope_note():
+    from agentic_patterns.cases.contract_review.contracts import ContractRequest
+
+    req = ContractRequest(request_id="x", text="Agreement\nGoverned by the law of Mars.\n1. Term. One year.")
+    assert decide.split(req).preamble == ["Agreement", "Governed by the law of Mars."]
+    res = build(fake_model()).run(CONTRACT, "cr-1")
+    assert "text before the first clause was not reviewed: Master services agreement" in res.output.scope_note
