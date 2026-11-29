@@ -2,9 +2,9 @@
 
 Install with the `anthropic` extra. The model fills one typed stage; code
 decides. A refusal escalates to a person. Provider errors become
-ModelCallError with `retryable` set, so the runner (plain or Temporal) owns
-the retry decision. Under Temporal, build it with max_retries=0 so only one
-layer retries.
+ModelCallError with `retryable` set. The Temporal runner reads it to decide
+whether to retry; the plain runner lets the error propagate after the SDK's own
+retries. Under Temporal, build it with max_retries=0 so only one layer retries.
 """
 
 import logging
@@ -22,7 +22,7 @@ T = TypeVar("T", bound=BaseModel)
 log = logging.getLogger(__name__)
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-RETRYABLE_STATUS = {408, 409, 429}
+RETRYABLE_STATUS = {408, 409, 429}  # the SDK's own retry set; 409 is a transient conflict
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
@@ -82,17 +82,18 @@ class AnthropicModel:
             raise ModelCallError(msg, retryable) from e
         except anthropic.APIConnectionError as e:
             raise ModelCallError(f"{stage}: connection failed: {e}", retryable=True) from e
-        self.calls.append(
-            CallRecord(
-                stage=stage,
-                model=resp.model,
-                request_id=resp._request_id,
-                stop_reason=resp.stop_reason,
-                input_tokens=resp.usage.input_tokens,
-                output_tokens=resp.usage.output_tokens,
-            )
+        except anthropic.APIError as e:  # e.g. a response that fails SDK validation
+            raise ModelCallError(f"{stage}: {type(e).__name__}: {e}", retryable=False) from e
+        # Log from the local record: the worker shares this client across threads.
+        r = CallRecord(
+            stage=stage,
+            model=resp.model,
+            request_id=resp._request_id,
+            stop_reason=resp.stop_reason,
+            input_tokens=resp.usage.input_tokens,
+            output_tokens=resp.usage.output_tokens,
         )
-        r = self.calls[-1]
+        self.calls.append(r)
         log.info(
             "model call stage=%s model=%s request_id=%s stop_reason=%s input_tokens=%s output_tokens=%s",
             r.stage,

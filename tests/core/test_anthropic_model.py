@@ -2,6 +2,8 @@
 contracts. The SDK client is a stub, so these check our mapping only; the
 live test in tests/live checks the real call shape."""
 
+from collections import deque
+from dataclasses import replace
 from types import SimpleNamespace
 
 import anthropic
@@ -111,8 +113,14 @@ def test_truncated_output_is_a_non_retryable_failure():
         (anthropic.BadRequestError, 400, False),
         (anthropic.AuthenticationError, 401, False),
         (anthropic.NotFoundError, 404, False),
+        (anthropic.PermissionDeniedError, 403, False),
+        (anthropic.UnprocessableEntityError, 422, False),
+        (anthropic.APIStatusError, 408, True),
+        (anthropic.ConflictError, 409, True),
         (anthropic.RateLimitError, 429, True),
         (anthropic.InternalServerError, 500, True),
+        (anthropic.InternalServerError, 503, True),
+        (anthropic.InternalServerError, 529, True),
     ],
 )
 def test_api_errors_say_whether_a_retry_can_help(cls, code, retryable):
@@ -151,3 +159,49 @@ def test_each_call_is_logged_with_its_cost(caplog):
     with caplog.at_level(logging.INFO, logger="agentic_patterns.core.anthropic_model"):
         AnthropicModel(client=client).structured("judge", "p", Answer)
     assert "stage=judge" in caplog.text and "request_id=req_1" in caplog.text and "output_tokens=7" in caplog.text
+
+
+def test_a_normal_finish_without_parsed_output_is_a_non_retryable_failure():
+    client = StubClient(response(stop_reason="end_turn", parsed=None))
+    with pytest.raises(ModelCallError, match="no parsed output") as e:
+        AnthropicModel(client=client).structured("judge", "p", Answer)
+    assert e.value.retryable is False
+
+
+def test_a_timeout_is_retryable():
+    err = anthropic.APITimeoutError(request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
+    with pytest.raises(ModelCallError) as e:
+        AnthropicModel(client=StubClient(error=err)).structured("judge", "p", Answer)
+    assert e.value.retryable is True
+
+
+def test_any_other_sdk_error_is_a_non_retryable_failure():
+    req = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    err = anthropic.APIResponseValidationError(response=httpx2.Response(200, request=req), body=None)
+    with pytest.raises(ModelCallError, match="judge") as e:
+        AnthropicModel(client=StubClient(error=err)).structured("judge", "p", Answer)
+    assert e.value.retryable is False
+
+
+def test_a_refusal_without_a_category_still_escalates_and_is_recorded():
+    model = AnthropicModel(client=StubClient(response(stop_reason="refusal")))
+    with pytest.raises(Escalate, match="category: None"):
+        model.structured("judge", "p", Answer)
+    assert model.calls[0].stop_reason == "refusal"
+
+
+def test_the_log_line_describes_this_call_when_another_call_records_at_the_same_time(caplog):
+    import logging
+
+    class Interleaved(deque):
+        """Another thread's call lands right after ours, as on a shared Temporal worker."""
+
+        def append(self, rec):
+            super().append(rec)
+            super().append(replace(rec, stage="other", request_id="req_other"))
+
+    model = AnthropicModel(client=StubClient(response(parsed=Answer(outcome="x"))), calls=Interleaved())
+    with caplog.at_level(logging.INFO, logger="agentic_patterns.core.anthropic_model"):
+        model.structured("judge", "p", Answer)
+    assert "stage=judge" in caplog.text and "request_id=req_1" in caplog.text
+    assert "req_other" not in caplog.text
