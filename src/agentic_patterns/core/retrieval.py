@@ -6,7 +6,7 @@ TimeWindow suits logs and events.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from agentic_patterns.core.contracts import Source
 
@@ -45,5 +45,12 @@ class TimeWindow:
     end: datetime
 
     def select(self, query: str = "") -> list[Source]:
-        hits = [s for s in self.corpus if s.timestamp and self.start <= s.timestamp <= self.end]
-        return sorted(hits, key=lambda s: s.timestamp)
+        start, end = _utc(self.start), _utc(self.end)
+        hits = [s for s in self.corpus if s.timestamp and start <= _utc(s.timestamp) <= end]
+        return sorted(hits, key=lambda s: _utc(s.timestamp))
+
+
+def _utc(t: datetime) -> datetime:
+    """Compare in UTC. A time with no timezone is taken as UTC, so a request
+    parsed from JSON ("...Z") and naive log times can be compared."""
+    return t.replace(tzinfo=UTC) if t.tzinfo is None else t.astimezone(UTC)

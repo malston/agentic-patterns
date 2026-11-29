@@ -3,6 +3,7 @@ from agentic_patterns.cases.fraud_check.contracts import Featured, FraudPolicy, 
 from agentic_patterns.cases.fraud_check.example import HELD, HIGH_RISK, LOW_RISK, fake_model
 from agentic_patterns.cases.fraud_check.pipeline import POLICY, build
 from agentic_patterns.cases.fraud_check.replay import replay
+from agentic_patterns.core.contracts import Quote
 from agentic_patterns.core.policy import load_policy
 from agentic_patterns.core.seams import model_imports
 
@@ -65,3 +66,30 @@ def test_replay_counts_outcomes_without_a_model():
 
 def test_decision_code_has_no_model_import():
     assert model_imports(decide) == []
+
+
+def test_issuer_approval_cannot_release_a_held_payment_whose_story_pushed_it_high_risk():
+    # base 0.45, inconsistent story and irrelevant evidence: final 0.95, above the block line
+    held = HELD.model_copy(update={"issuer_approved": True})
+    res = build(fake_model(consistent="no", relevant="no", quote="paying my builder")).run(held, "p2")
+    assert res.status == "escalated"
+    assert res.escalation.reason == "INVESTIGATE"
+
+
+def test_replay_applies_the_issuer_move_like_the_live_route():
+    s = decide.base_score(POL)(HELD.model_copy(update={"issuer_approved": True}))
+    unclear = Featured(scored=s, features=StoryFeatures(story_consistent="unclear", evidence_relevant="yes"))
+    r = replay(POL, [(unclear, False)])
+    assert (r.false_holds, r.good_released) == (0, 1)
+
+
+def test_replay_holds_a_case_whose_quotes_the_customer_did_not_write():
+    s = decide.base_score(POL)(HELD)
+    forged = Featured(
+        scored=s,
+        features=StoryFeatures(
+            story_consistent="yes", evidence_relevant="yes", quotes=[Quote(source_id="answers", text="ten years")]
+        ),
+    )
+    r = replay(POL, [(forged, True)])
+    assert (r.caught, r.missed) == (1, 0)

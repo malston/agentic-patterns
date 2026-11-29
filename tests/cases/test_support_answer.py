@@ -26,7 +26,7 @@ def test_guideline_escalation_names_the_guideline():
 
 
 def test_never_offer_a_human_twice_in_a_row():
-    first = TICKET.model_copy(update={"message": "I am angry. Where are the Settings?"})
+    first = TICKET.model_copy(update={"message": "I am angry. Where are the Settings?", "turn": 2})
     assert build(ARTICLES, fake_model()).run(first, "x").output.context["action"] == "offer_human"
     again = first.model_copy(update={"offered_human_last_turn": True})
     assert build(ARTICLES, fake_model()).run(again, "x").output.context["action"] == "answer"
@@ -40,3 +40,10 @@ def test_banned_promise_escalates_after_retries():
 
 def test_decision_code_has_no_model_import():
     assert model_imports(decide) == []
+
+
+def test_a_guideline_with_first_turn_ok_false_cannot_offer_a_human_on_turn_1():
+    cancel = TICKET.model_copy(update={"message": "I want to cancel. Where are the Settings?"})
+    assert build(ARTICLES, fake_model()).run(cancel, "x").output.context["action"] == "answer"
+    later = cancel.model_copy(update={"turn": 2})
+    assert build(ARTICLES, fake_model()).run(later, "x").output.context["action"] == "offer_human"

@@ -90,3 +90,76 @@ def test_no_review_times_out_after_the_policy_window():
     res = scenario(fake_model(), body)
     assert res.status == "review_timed_out"
     assert res.waited_for == "confirmation"
+
+
+def test_a_review_sent_before_the_workflow_waits_is_ignored():
+    async def body(env):
+        h = await _start(env, LUNCH)
+        # Sent while the stages are still running: nobody has seen the escalation yet.
+        await h.signal(CaseWorkflow.review, Review(outcome="approve", reviewer="early"))
+        await _wait_until_waiting(h, "escalation")
+        await env.sleep(timedelta(hours=73))
+        return await h.result()
+
+    res = scenario(fake_model(outcome="unsure"), body)
+    assert res.status == "review_timed_out"
+    assert res.review is None
+
+
+def test_confirmation_on_an_output_with_no_decisions_fails_the_workflow():
+    from temporalio.client import WorkflowFailureError
+
+    from agentic_patterns.cases.research_brief import example as rb
+    from agentic_patterns.cases.research_brief.pipeline import build as build_brief
+    from agentic_patterns.core.temporal.messages import CaseInput
+
+    async def go():
+        async with await WorkflowEnvironment.start_time_skipping() as env:
+            brief = {"research_brief": build_brief(rb.CORPUS, rb.fake_model())}
+            async with build_worker(env.client, brief, task_queue="test"):
+                inp = CaseInput(
+                    case="research_brief",
+                    request_id="rb-1",
+                    request_json=rb.REQUEST.model_dump_json(),
+                    confirm_outcomes=["approve_suggested"],
+                )
+                # The timeout makes a regression fail fast: without the fix the task retries forever.
+                h = await env.client.start_workflow(
+                    CaseWorkflow.run,
+                    inp,
+                    id=f"t-{uuid.uuid4()}",
+                    task_queue="test",
+                    execution_timeout=timedelta(minutes=1),
+                )
+                with pytest.raises(WorkflowFailureError) as e:
+                    await h.result()
+                return e.value.cause
+
+    cause = asyncio.run(go())
+    assert cause.type == "UnknownOutputShape"
+
+
+def test_send_review_refuses_when_the_workflow_is_not_waiting():
+    from agentic_patterns.core.temporal.client import send_review
+
+    async def body(env):
+        h = await _start(env, BLOCKED)
+        await h.result()  # a hard-rule reject: completes without waiting
+        return await send_review(h, Review(outcome="approve", reviewer="cli"))
+
+    with pytest.raises(RuntimeError, match="not waiting for a review"):
+        scenario(fake_model(), body)
+
+
+def test_send_review_delivers_when_the_workflow_waits():
+    from agentic_patterns.core.temporal.client import send_review
+
+    async def body(env):
+        h = await _start(env, LUNCH)
+        await _wait_until_waiting(h, "confirmation")
+        waited = await send_review(h, Review(outcome="approve", reviewer="cli"))
+        return waited, await h.result()
+
+    waited, res = scenario(fake_model(), body)
+    assert waited == "confirmation"
+    assert res.status == "reviewed"

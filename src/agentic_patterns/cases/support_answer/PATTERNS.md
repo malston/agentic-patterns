@@ -11,7 +11,7 @@ escalation that names the guideline that fired.
 | Stage | Kind | Contract in, out | Notes |
 | --- | --- | --- | --- |
 | `route` | cascade | `Ticket` to `Routed` | A cheap classifier first. The model only when the cheap score is under the cut-off. |
-| `behaviour_rules` | code | `Routed` to `Routed` | Never offer a person twice in a row. No first-turn escalation without a guideline. |
+| `behaviour_rules` | code | `Routed` to `Routed` | Never offer a person twice in a row. No escalation or offer of a person on turn 1 unless the guideline has `first_turn_ok`. |
 | `retrieve` | code | `Routed` to `Bundle` | Top-k over help articles. |
 | `analyse` | model | `Bundle` to `Analysed` | Findings with exact quotes from the articles. |
 | `to_compose` | code | `Analysed` to `ComposeInput` | Carries the action and guideline id to the result. |

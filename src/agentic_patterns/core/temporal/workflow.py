@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
+from temporalio.exceptions import ApplicationError
 
 with workflow.unsafe.imports_passed_through():
     from .messages import CaseInput, CaseResult, Review, StageCall, StageReturn
@@ -24,7 +25,9 @@ class CaseWorkflow:
 
     @workflow.signal
     def review(self, decision: Review) -> None:
-        if self._review is None:  # the first decision wins; later ones are ignored
+        # Only a person who can see what the workflow waits on may decide. A signal
+        # sent before the wait starts is ignored. The first decision wins.
+        if self._waiting_for is not None and self._review is None:
             self._review = decision
 
     @workflow.query
@@ -53,7 +56,12 @@ class CaseWorkflow:
                 return await self._wait("escalation", inp, escalation_json=ret.escalation_json)
             assert ret.payload_json is not None
             payload = ret.payload_json
-        if needs_confirmation(payload, inp.confirm_outcomes):
+        try:
+            confirm = needs_confirmation(payload, inp.confirm_outcomes)
+        except ValueError as e:
+            # A config bug. Fail the workflow instead of retrying the task forever.
+            raise ApplicationError(str(e), type="UnknownOutputShape", non_retryable=True) from e
+        if confirm:
             return await self._wait("confirmation", inp, output_json=payload)
         return CaseResult(status="completed", output_json=payload)
 

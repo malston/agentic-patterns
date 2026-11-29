@@ -19,6 +19,7 @@ from temporalio.client import Client
 from agentic_patterns.core.model import ModelClient
 from agentic_patterns.core.pipeline import Pipeline
 from agentic_patterns.core.policy import load_policy
+from agentic_patterns.core.temporal.client import send_review
 from agentic_patterns.core.temporal.messages import CaseInput, Review
 from agentic_patterns.core.temporal.worker import TASK_QUEUE, build_worker
 from agentic_patterns.core.temporal.workflow import CaseWorkflow
@@ -63,7 +64,10 @@ async def _main(argv: list[str]) -> None:
     elif cmd == "review":
         request_id, outcome = argv[1], argv[2]
         h = client.get_workflow_handle(workflow_id(request_id))
-        await h.signal(CaseWorkflow.review, Review(outcome=outcome, reviewer="cli"))
+        try:
+            await send_review(h, Review(outcome=outcome, reviewer="cli"))
+        except RuntimeError as e:
+            sys.exit(str(e))
         print(await h.result())
 
 

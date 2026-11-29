@@ -17,12 +17,17 @@ CLAUSE = re.compile(r"^(\d+)\.\s+(.*)$")
 
 
 def split(req: ContractRequest) -> Clauses:
-    """Parsing, not search. Every clause is read."""
+    """Parsing, not search. Every clause is read, including its continuation
+    lines and sub-clauses such as "1.1", which join the clause above them.
+    Lines before the first numbered clause (a title) are not clauses."""
     out: list[Source] = []
     for line in req.text.splitlines():
-        m = CLAUSE.match(line.strip())
+        line = line.strip()
+        m = CLAUSE.match(line)
         if m:
             out.append(Source(id=f"c{m.group(1)}", kind="clause", text=m.group(2)))
+        elif line and out:
+            out[-1] = out[-1].model_copy(update={"text": f"{out[-1].text} {line}"})
     if not out:
         raise Escalate("NO_CLAUSES", "could not split the contract into numbered clauses")
     return Clauses(request_id=req.request_id, clauses=out)

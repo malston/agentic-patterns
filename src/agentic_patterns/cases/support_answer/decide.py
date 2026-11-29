@@ -24,8 +24,9 @@ def behaviour_rules(policy: SupportPolicy, r: Routed) -> Routed:
     g = next((g for g in policy.guidelines if g.id == route.guideline_id), None)
     if route.action == "offer_human" and r.ticket.offered_human_last_turn:
         route = route.model_copy(update={"action": "answer", "reason": "never offer a human twice in a row"})
-    if route.action == "escalate" and r.ticket.turn == 1 and not (g and g.first_turn_ok):
-        route = route.model_copy(update={"action": "answer", "reason": "no first-turn escalation without a guideline"})
+    if route.action in ("escalate", "offer_human") and r.ticket.turn == 1 and not (g and g.first_turn_ok):
+        reason = f"no first-turn {route.action} unless the guideline allows it"
+        route = route.model_copy(update={"action": "answer", "reason": reason})
     if route.action == "escalate":
         raise Escalate(f"GUIDELINE_{route.guideline_id or 'NONE'}", route.reason)
     return r.model_copy(update={"route": route})

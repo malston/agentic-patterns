@@ -84,6 +84,23 @@ def test_reflection_escalates_after_cap():
     assert "DROPPED_FINDING" in calls[1][0]
 
 
+def test_uncovered_questions_matches_a_gap_by_exact_question_id():
+    # q12's gap must not cover q1, and a passing mention is not a stated gap.
+    assert uncovered_questions(["q1", "q12"], [], ["q12: not in sources"]) == ["q1"]
+    assert uncovered_questions(["q1"], [], ["see q1 notes"]) == ["q1"]
+
+
+def test_brief_keeps_every_gap_the_analysis_found_even_when_the_draft_drops_it():
+    fs = [finding("f1", "s1", "cache was cold")]
+    report = AnalysisReport(request_id="r", findings=fs, gaps=["q3: no finding in the sources"])
+
+    def compose(rep, feedback):
+        return Draft(request_id="r", sections=[Section(heading="h", body="b", finding_ids=["f1"])], gaps=["q4: extra"])
+
+    brief = compose_and_validate(report, SRC, compose)
+    assert brief.gaps == ["q3: no finding in the sources", "q4: extra"]
+
+
 def test_retrieval_modes():
     assert [s.id for s in TopK(SRC, k=1).select("cache deploy")] == ["s1"]
     assert len(ClosedSet(SRC).select()) == 2
@@ -92,6 +109,14 @@ def test_retrieval_modes():
         Source(id="b", text="y", timestamp=datetime(2026, 1, 2)),
     ]
     assert [s.id for s in TimeWindow(timed, datetime(2026, 1, 1), datetime(2026, 1, 1, 23)).select()] == ["a"]
+
+
+def test_time_window_compares_naive_and_aware_times():
+    from datetime import UTC
+
+    naive_logs = [Source(id="a", text="x", timestamp=datetime(2026, 1, 1, 12))]
+    aware = TimeWindow(naive_logs, datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, 23, tzinfo=UTC))
+    assert [s.id for s in aware.select()] == ["a"]
 
 
 def test_confidence_is_scaled_by_support():

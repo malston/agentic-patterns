@@ -52,3 +52,17 @@ def test_missing_required_clause_is_an_issue():
 
 def test_decision_code_has_no_model_import():
     assert model_imports(decide) == []
+
+
+def test_split_keeps_continuation_lines_and_sub_clauses_with_their_clause():
+    from agentic_patterns.cases.contract_review.contracts import ContractRequest
+
+    text = """Agreement
+1. Liability is capped at the fees paid,
+except for gross negligence, where liability is unlimited.
+1.1 This cap applies per year.
+2. Term. One year."""
+    clauses = decide.split(ContractRequest(request_id="x", text=text)).clauses
+    assert [c.id for c in clauses] == ["c1", "c2"]
+    assert "except for gross negligence, where liability is unlimited." in clauses[0].text
+    assert "1.1 This cap applies per year." in clauses[0].text

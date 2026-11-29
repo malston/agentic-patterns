@@ -6,6 +6,7 @@ both run here. Temporal retries an activity that fails, which is where a
 flaky model call belongs. An Escalate is a normal return, not a failure.
 """
 
+import asyncio
 from collections.abc import Mapping
 
 from temporalio import activity
@@ -33,7 +34,9 @@ class StageActivities:
             raise ApplicationError(f"unknown stage {call.stage}", type="UnknownStage", non_retryable=True)
         value = stage.input_type.model_validate_json(call.payload_json)
         try:
-            out = stage.run(value)
+            # Stages and model clients are synchronous. A thread keeps a slow model
+            # call from stalling the worker's event loop and its heartbeats.
+            out = await asyncio.to_thread(stage.run, value)
         except Escalate as e:
             esc = Escalation(
                 request_id=call.request_id, stage=stage.name, reason=e.reason, detail=e.detail, evidence=e.evidence

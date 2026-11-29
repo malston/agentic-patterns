@@ -26,6 +26,17 @@ def test_needs_confirmation():
     assert not needs_confirmation(json.dumps({"decisions": [{"outcome": "reject"}]}), ["approve_suggested"])
 
 
+def test_needs_confirmation_finds_a_decision_set_nested_in_the_output():
+    nested = json.dumps({"decisions": {"request_id": "r", "decisions": [{"outcome": "accept_suggested"}]}})
+    assert needs_confirmation(nested, ["accept_suggested"])
+    assert not needs_confirmation(nested, ["approve_suggested"])
+
+
+def test_needs_confirmation_rejects_an_output_with_no_decisions():
+    with pytest.raises(ValueError, match="no decisions"):
+        needs_confirmation(json.dumps({"summary": "a write-up"}), ["approve_suggested"])
+
+
 def test_case_input_follows_the_policy():
     inp = case_input(LUNCH)
     assert inp.confirm_outcomes == ["approve_suggested"]
@@ -68,3 +79,36 @@ def test_unknown_stage_is_not_retried():
     with pytest.raises(ApplicationError) as e:
         run(acts.run_stage, StageCall(CASE, "nope", "e1", "{}"))
     assert e.value.non_retryable
+
+
+def test_a_slow_stage_does_not_block_the_worker_event_loop():
+    import time
+
+    from pydantic import BaseModel
+
+    from agentic_patterns.core.pipeline import Pipeline
+    from agentic_patterns.core.stages import CodeStage
+
+    class N(BaseModel):
+        n: int
+
+    def slow(v):
+        time.sleep(0.3)  # a synchronous model call
+        return v
+
+    acts = StageActivities({"slow": Pipeline("slow", [CodeStage("s", N, N, slow)])})
+    ticks = 0
+
+    async def ticker():
+        nonlocal ticks
+        while True:
+            await asyncio.sleep(0.01)
+            ticks += 1
+
+    async def go():
+        t = asyncio.create_task(ticker())
+        await ActivityEnvironment().run(acts.run_stage, StageCall("slow", "s", "r", N(n=1).model_dump_json()))
+        t.cancel()
+
+    asyncio.run(go())
+    assert ticks >= 10  # the loop kept running while the stage slept

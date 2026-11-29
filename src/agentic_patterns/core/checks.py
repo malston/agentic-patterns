@@ -28,6 +28,8 @@ def unknown_finding_refs(findings: list[Finding], draft: Draft) -> list[str]:
 
 
 def uncovered_questions(question_ids: list[str], findings: list[Finding], gaps: list[str]) -> list[str]:
-    """Questions with no finding and no stated gap."""
+    """Questions with no finding and no stated gap. A gap names its question
+    as an id prefix, as in "q3: no finding in the sources"."""
     answered = {f.question_id for f in findings if f.question_id}
-    return [q for q in question_ids if q not in answered and not any(q in g for g in gaps)]
+    gapped = {g.split(":", 1)[0].strip() for g in gaps}
+    return [q for q in question_ids if q not in answered and q not in gapped]

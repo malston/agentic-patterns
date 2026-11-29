@@ -68,20 +68,35 @@ def final_score(policy: FraudPolicy, x: Featured) -> tuple[float, list[str]]:
     return round(score, 4), s.reasons + why
 
 
+def assess(policy: FraudPolicy, x: Featured) -> tuple[str | None, str, list[str]]:
+    """The release-or-investigate rule, shared by route and replay so they agree.
+
+    Returns (escalation reason or None to release, detail, reasons).
+    """
+    p = x.scored.payment
+    if x.features is not None and p.questionnaire:
+        src = [Source(id="answers", text=p.questionnaire)]
+        probe = [Finding(id="q", claim="q", quotes=[q]) for q in x.features.quotes]
+        if bad_quotes(probe, src):
+            return "QUOTE_NOT_FOUND", "a feature quotes words the customer did not write", x.scored.reasons
+    score, reasons = final_score(policy, x)
+    # A later independent signal moves a mid-risk case. It cannot move a high-risk one,
+    # whether the base score or the story put it there.
+    mid_risk = x.scored.base < policy.block_threshold and score < policy.block_threshold
+    if score >= policy.release_below and p.issuer_approved and mid_risk:
+        reasons = reasons + ["ISSUER_APPROVED"]
+        score = policy.release_below - 0.01
+    if score >= policy.release_below:
+        return "INVESTIGATE", f"score {score}: {', '.join(reasons)}", reasons
+    return None, "", reasons
+
+
 def route(policy: FraudPolicy):
     def run(x: Featured) -> DecisionSet:
         p = x.scored.payment
-        if x.features is not None and p.questionnaire:
-            src = [Source(id="answers", text=p.questionnaire)]
-            probe = [Finding(id="q", claim="q", quotes=[q]) for q in x.features.quotes]
-            if bad_quotes(probe, src):
-                raise Escalate("QUOTE_NOT_FOUND", "a feature quotes words the customer did not write")
-        score, reasons = final_score(policy, x)
-        if score >= policy.release_below and p.issuer_approved and x.scored.base < policy.block_threshold:
-            reasons = reasons + ["ISSUER_APPROVED"]
-            score = policy.release_below - 0.01  # a later independent signal moves the tier
-        if score >= policy.release_below:
-            raise Escalate("INVESTIGATE", f"score {score}: {', '.join(reasons)}")
+        reason, detail, reasons = assess(policy, x)
+        if reason is not None:
+            raise Escalate(reason, detail)
         return DecisionSet(
             request_id=p.request_id, decisions=[Decision(item_id=p.request_id, outcome="release", reasons=reasons)]
         )

@@ -49,10 +49,13 @@ def compose_and_validate(
             problems = [f"UNSUPPORTED {h}" for h in judge(draft, report)]
         if not problems:
             cited = sorted({q.source_id for f in report.findings for q in f.quotes})
+            # The analysis's gaps are kept whatever the composer wrote, so an
+            # unanswered question cannot drop out of the brief.
+            gaps = report.gaps + [g for g in draft.gaps if g not in report.gaps]
             return ValidatedBrief(
                 request_id=report.request_id,
                 sections=draft.sections,
-                gaps=draft.gaps,
+                gaps=gaps,
                 citations=cited,
             )
         feedback = problems
