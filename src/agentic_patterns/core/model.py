@@ -19,6 +19,16 @@ class ModelClient(Protocol):
         ...
 
 
+class ModelCallError(Exception):
+    """A model call failed in a way the provider reported. `retryable` says
+    whether trying again can help (rate limits, outages) or not (a bad
+    request, bad credentials, truncated output). Runners use it to decide."""
+
+    def __init__(self, message: str, retryable: bool) -> None:
+        super().__init__(message)
+        self.retryable = retryable
+
+
 Responder = Callable[[str], BaseModel]
 
 

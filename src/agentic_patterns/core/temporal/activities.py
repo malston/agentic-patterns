@@ -13,6 +13,7 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from agentic_patterns.core.contracts import Escalation
+from agentic_patterns.core.model import ModelCallError
 from agentic_patterns.core.pipeline import Pipeline
 from agentic_patterns.core.stages import Escalate
 
@@ -42,6 +43,10 @@ class StageActivities:
                 request_id=call.request_id, stage=stage.name, reason=e.reason, detail=e.detail, evidence=e.evidence
             )
             return StageReturn(escalation_json=esc.model_dump_json())
+        except ModelCallError as e:
+            # The client says whether a retry can help. Temporal owns the retries.
+            kind = "ModelCallRetryable" if e.retryable else "ModelCallFailed"
+            raise ApplicationError(str(e), type=kind, non_retryable=not e.retryable) from e
         if not isinstance(out, stage.output_type):
             # A contract mismatch is a bug. Retrying cannot fix it.
             raise ApplicationError(

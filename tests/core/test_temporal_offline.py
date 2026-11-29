@@ -112,3 +112,49 @@ def test_a_slow_stage_does_not_block_the_worker_event_loop():
 
     asyncio.run(go())
     assert ticks >= 10  # the loop kept running while the stage slept
+
+
+def _failing_stage_activities(retryable):
+    from pydantic import BaseModel
+
+    from agentic_patterns.core.model import ModelCallError
+    from agentic_patterns.core.pipeline import Pipeline
+    from agentic_patterns.core.stages import CodeStage
+
+    class N(BaseModel):
+        n: int
+
+    def fail(v):
+        raise ModelCallError("judge: HTTP 400: bad request", retryable=retryable)
+
+    return StageActivities({"m": Pipeline("m", [CodeStage("s", N, N, fail)])}), N(n=1).model_dump_json()
+
+
+def test_a_model_call_that_cannot_succeed_on_retry_is_not_retried():
+    acts, payload = _failing_stage_activities(retryable=False)
+    with pytest.raises(ApplicationError) as e:
+        run(acts.run_stage, StageCall("m", "s", "r", payload))
+    assert e.value.type == "ModelCallFailed"
+    assert e.value.non_retryable
+
+
+def test_a_model_call_that_may_succeed_on_retry_is_retried():
+    acts, payload = _failing_stage_activities(retryable=True)
+    with pytest.raises(ApplicationError) as e:
+        run(acts.run_stage, StageCall("m", "s", "r", payload))
+    assert e.value.type == "ModelCallRetryable"
+    assert not e.value.non_retryable
+
+
+def test_the_real_worker_model_leaves_retries_to_temporal(monkeypatch):
+    from agentic_patterns.cases.expense_approval.temporal import worker_model
+    from agentic_patterns.core.anthropic_model import AnthropicModel
+    from agentic_patterns.core.temporal.workflow import STAGE_TIMEOUT
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")  # the client is built, never called
+    model = worker_model(real=True)
+    assert isinstance(model, AnthropicModel)
+    # Check the built SDK client, not just the wrapper's fields.
+    assert model.client.max_retries == 0
+    assert model.client.timeout < STAGE_TIMEOUT.total_seconds()
+    assert worker_model(real=False).__class__.__name__ == "FakeModel"

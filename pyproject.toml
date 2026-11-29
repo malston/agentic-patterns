@@ -8,8 +8,16 @@ dependencies = [
     "temporalio>=1.37.0",
 ]
 
+[project.optional-dependencies]
+anthropic = [
+    "anthropic>=2.14.0",
+]
+
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "anthropic>=2.14.0",
+    "pytest>=8",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -22,7 +30,10 @@ packages = ["src/agentic_patterns"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-ra"
-markers = ["temporal: needs a Temporal test server (the SDK downloads it on first use)"]
+markers = [
+    "temporal: needs a Temporal test server (the SDK downloads it on first use)",
+    "live: calls the real Anthropic API; runs only with AGENTIC_LIVE=1",
+]
 
 [tool.ruff]
 line-length = 120

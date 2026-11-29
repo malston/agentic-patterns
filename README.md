@@ -87,10 +87,27 @@ tests: `uv run pytest -m "not temporal"`.
 ## Add a real model
 
 Every model call goes through `core/model.py` `ModelClient.structured(stage,
-prompt, schema)`. Write a client that wraps a provider SDK's structured
-output and pass it to a case's `build()` in place of `FakeModel`. Code stages
-never receive a client, and each case has a test that its `decide.py` imports
-none.
+prompt, schema)`. Code stages never receive a client, and each case has a test
+that its `decide.py` imports none.
+
+`core/anthropic_model.py` is a client on the Anthropic Python SDK. It calls
+`client.beta.messages.parse` with the stage's schema, `claude-opus-5-5` at
+`effort: high` by default (set per stage with `StageSettings`), and server-side
+refusal fallbacks. A refusal that the fallback model also declines becomes a
+`MODEL_REFUSED` escalation. Provider errors become `ModelCallError` with
+`retryable` set, and on Temporal the activity turns that into a retryable or
+non-retryable failure. Install the extra and pass `--real`:
+
+```bash
+uv sync --extra anthropic
+uv run python -m agentic_patterns.cases.expense_approval --real
+uv run python -m agentic_patterns.cases.expense_approval.temporal worker --real
+AGENTIC_LIVE=1 uv run pytest -m live   # one live call; skipped otherwise
+```
+
+Credentials come from `ANTHROPIC_API_KEY` or an `ant auth login` profile. The
+Temporal worker builds the client with SDK retries off, so only Temporal's
+retry policy retries.
 
 ## Status
 
