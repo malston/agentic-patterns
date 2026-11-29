@@ -1,6 +1,7 @@
 [project]
 name = "agentic-patterns"
 version = "0.0.1"
+license = "MIT"
 description = "Skeletons for agentic solutions to seven common jobs, on one shared core"
 requires-python = ">=3.12"
 dependencies = [
